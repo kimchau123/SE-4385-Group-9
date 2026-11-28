@@ -14,6 +14,12 @@ export type ImportResult = {
   createdAt: string
 }
 
+export type InventoryImportResult = {
+  importedCount: number
+  status: string
+  message: string
+}
+
 export type BackupResult = {
   backupId: number
   createdAt: string
@@ -46,6 +52,22 @@ export async function importSkills(file: File): Promise<ImportResult> {
   const response = await apiFetch(`${BASE_URL}/import`, csvUpload(file))
   if (!response.ok) {
     throw await errorFrom(response, 'Failed to import skills')
+  }
+  return response.json()
+}
+
+export async function validateInventoryImport(file: File): Promise<ImportValidationResult> {
+  const response = await apiFetch(`${BASE_URL}/inventory/validate`, csvUpload(file))
+  if (!response.ok) {
+    throw await errorFrom(response, 'Failed to validate inventory file')
+  }
+  return response.json()
+}
+
+export async function importInventory(file: File): Promise<InventoryImportResult> {
+  const response = await apiFetch(`${BASE_URL}/inventory/import`, csvUpload(file))
+  if (!response.ok) {
+    throw await errorFrom(response, 'Failed to import inventory')
   }
   return response.json()
 }

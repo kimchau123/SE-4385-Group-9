@@ -4,11 +4,13 @@ import com.group9.skillshub.common.ResourceNotFoundException;
 import com.group9.skillshub.dataops.dto.BackupResult;
 import com.group9.skillshub.dataops.dto.ImportResult;
 import com.group9.skillshub.dataops.dto.ImportValidationResult;
+import com.group9.skillshub.dataops.dto.InventoryImportResult;
 import com.group9.skillshub.dataops.model.DatabaseBackup;
 import com.group9.skillshub.dataops.model.ImportRecord;
 import com.group9.skillshub.dataops.repository.DatabaseBackupRepository;
 import com.group9.skillshub.dataops.repository.ImportRecordRepository;
 import com.group9.skillshub.inventory.model.PersonSkill;
+import com.group9.skillshub.inventory.model.PersonSkillId;
 import com.group9.skillshub.inventory.repository.PersonSkillRepository;
 import com.group9.skillshub.organizations.model.Person;
 import com.group9.skillshub.organizations.repository.OrganizationRepository;
@@ -59,6 +61,8 @@ public class DataOpsServiceImpl implements DataOpsService {
 
     private static final Set<String> CSV_HEADERS =
             Set.of("skillName", "skillDescription", "skillType");
+    private static final List<String> INVENTORY_CSV_HEADERS =
+            List.of("personId", "skillId", "skillProficiencyLevelId", "status");
     private static final int MAX_FILE_BYTES = 5 * 1024 * 1024;
     private static final int MAX_VALIDATION_ERRORS = 100;
 
@@ -116,6 +120,26 @@ public class DataOpsServiceImpl implements DataOpsService {
         ImportRecord record = importRecordRepository.save(new ImportRecord(
                 savedSkills.size(), "IMPORTED", "Imported " + savedSkills.size() + " skills", createdAt));
         return toImportResult(record);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ImportValidationResult validateInventoryImport(byte[] fileBytes) {
+        ParsedInventoryImport parsedImport = parseInventoryImport(fileBytes);
+        return new ImportValidationResult(
+                parsedImport.errors().isEmpty(), parsedImport.rowCount(), parsedImport.errors());
+    }
+
+    @Override
+    @Transactional
+    public InventoryImportResult importInventory(byte[] fileBytes) {
+        ParsedInventoryImport parsedImport = parseInventoryImport(fileBytes);
+        if (!parsedImport.errors().isEmpty()) {
+            throw new IllegalArgumentException(String.join("; ", parsedImport.errors()));
+        }
+        List<PersonSkill> saved = personSkillRepository.saveAll(parsedImport.personSkills());
+        return new InventoryImportResult(
+                saved.size(), "IMPORTED", "Imported " + saved.size() + " inventory records");
     }
 
     @Override
@@ -270,6 +294,131 @@ public class DataOpsServiceImpl implements DataOpsService {
         return new ParsedImport(List.copyOf(skills), rowCount, List.copyOf(errors));
     }
 
+    private ParsedInventoryImport parseInventoryImport(byte[] fileBytes) {
+        List<String> errors = new ArrayList<>();
+        if (fileBytes == null || fileBytes.length == 0) {
+            return new ParsedInventoryImport(List.of(), 0, List.of("CSV file is empty"));
+        }
+        if (fileBytes.length > MAX_FILE_BYTES) {
+            return new ParsedInventoryImport(List.of(), 0, List.of("CSV file must not exceed 5 MB"));
+        }
+
+        List<PersonSkill> personSkills = new ArrayList<>();
+        Set<PersonSkillId> idsInFile = new HashSet<>();
+        int rowCount = 0;
+        try {
+            String csv = decodeUtf8(fileBytes);
+            if (!csv.isEmpty() && csv.charAt(0) == '\uFEFF') {
+                csv = csv.substring(1);
+            }
+            CSVFormat format = CSVFormat.DEFAULT.builder()
+                    .setHeader()
+                    .setSkipHeaderRecord(true)
+                    .setIgnoreEmptyLines(true)
+                    .setTrim(true)
+                    .get();
+            try (CSVParser parser = CSVParser.parse(csv, format)) {
+                if (!parser.getHeaderNames().equals(INVENTORY_CSV_HEADERS)) {
+                    return new ParsedInventoryImport(List.of(), 0, List.of(
+                            "CSV headers must be exactly personId, skillId, "
+                                    + "skillProficiencyLevelId, status in that order"));
+                }
+                for (CSVRecord record : parser) {
+                    rowCount++;
+                    if (errors.size() >= MAX_VALIDATION_ERRORS) {
+                        continue;
+                    }
+                    parseInventoryRecord(record, personSkills, idsInFile, errors);
+                }
+            }
+        } catch (CharacterCodingException exception) {
+            errors.add("CSV file must be valid UTF-8");
+        } catch (IOException | IllegalArgumentException exception) {
+            errors.add("CSV file is malformed: " + exception.getMessage());
+        }
+
+        if (rowCount == 0 && errors.isEmpty()) {
+            errors.add("CSV file has no data rows");
+        }
+        return new ParsedInventoryImport(
+                List.copyOf(personSkills), rowCount,
+                List.copyOf(errors.subList(0, Math.min(errors.size(), MAX_VALIDATION_ERRORS))));
+    }
+
+    private void parseInventoryRecord(
+            CSVRecord record,
+            List<PersonSkill> personSkills,
+            Set<PersonSkillId> idsInFile,
+            List<String> errors) {
+        List<String> rowErrors = new ArrayList<>();
+        long rowNumber = record.getRecordNumber() + 1;
+        if (record.size() != INVENTORY_CSV_HEADERS.size()) {
+            errors.add("Row " + rowNumber + ": row must contain exactly 4 columns");
+            return;
+        }
+        Integer personId = parsePositiveInteger(record.get("personId"), "personId", rowErrors);
+        Integer skillId = parsePositiveInteger(record.get("skillId"), "skillId", rowErrors);
+        Integer levelId = parsePositiveInteger(
+                record.get("skillProficiencyLevelId"), "skillProficiencyLevelId", rowErrors);
+        ApprovalStatus status = null;
+        try {
+            status = ApprovalStatus.valueOf(record.get("status").toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            rowErrors.add("status must be REQUESTED, APPROVED, or CANCELED");
+        }
+
+        if (personId != null && !personRepository.existsById(personId)) {
+            rowErrors.add("personId " + personId + " does not exist");
+        }
+        if (skillId != null) {
+            var skill = skillRepository.findById(skillId);
+            if (skill.isEmpty()) {
+                rowErrors.add("skillId " + skillId + " does not exist");
+            } else if (skill.get().getStatus() != ApprovalStatus.APPROVED) {
+                rowErrors.add("skillId " + skillId + " is not approved");
+            }
+        }
+        if (levelId != null) {
+            if (levelId > 5 || !levelRepository.existsById(levelId)) {
+                rowErrors.add("skillProficiencyLevelId must refer to an existing level from 1 to 5");
+            }
+        }
+
+        PersonSkillId id = personId != null && skillId != null
+                ? new PersonSkillId(personId, skillId) : null;
+        if (id != null) {
+            if (!idsInFile.add(id)) {
+                rowErrors.add("personId and skillId are duplicated in this file");
+            } else if (personSkillRepository.existsById(id)) {
+                rowErrors.add("personId and skillId already exist in the inventory");
+            }
+        }
+
+        if (rowErrors.isEmpty()) {
+            PersonSkill personSkill = new PersonSkill();
+            personSkill.setPersonId(personId);
+            personSkill.setSkillId(skillId);
+            personSkill.setSkillProficiencyLevelId(levelId);
+            personSkill.setStatus(status);
+            personSkills.add(personSkill);
+        } else {
+            rowErrors.forEach(error -> errors.add("Row " + rowNumber + ": " + error));
+        }
+    }
+
+    private Integer parsePositiveInteger(String value, String field, List<String> errors) {
+        try {
+            int parsed = Integer.parseInt(value);
+            if (parsed > 0) {
+                return parsed;
+            }
+        } catch (NumberFormatException exception) {
+            // Report the same field-level validation message for non-numeric and non-positive values.
+        }
+        errors.add(field + " must be a positive integer");
+        return null;
+    }
+
     private void parseRecord(
             CSVRecord record, List<Skill> skills, Set<String> namesInFile, List<String> errors) {
         String name = record.get("skillName");
@@ -373,5 +522,9 @@ public class DataOpsServiceImpl implements DataOpsService {
     }
 
     private record ParsedImport(List<Skill> skills, int rowCount, List<String> errors) {
+    }
+
+    private record ParsedInventoryImport(
+            List<PersonSkill> personSkills, int rowCount, List<String> errors) {
     }
 }

@@ -2,11 +2,13 @@ package com.group9.skillshub.dataops.service;
 
 import com.group9.skillshub.common.ResourceNotFoundException;
 import com.group9.skillshub.dataops.dto.ImportResult;
+import com.group9.skillshub.dataops.dto.InventoryImportResult;
 import com.group9.skillshub.dataops.model.DatabaseBackup;
 import com.group9.skillshub.dataops.model.ImportRecord;
 import com.group9.skillshub.dataops.repository.DatabaseBackupRepository;
 import com.group9.skillshub.dataops.repository.ImportRecordRepository;
 import com.group9.skillshub.inventory.model.PersonSkill;
+import com.group9.skillshub.inventory.model.PersonSkillId;
 import com.group9.skillshub.inventory.repository.PersonSkillRepository;
 import com.group9.skillshub.organizations.model.Person;
 import com.group9.skillshub.organizations.repository.OrganizationRepository;
@@ -32,6 +34,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -118,6 +121,96 @@ class DataOpsServiceImplTest {
                 skillName,skillDescription,skillType
                 Java,short,UNKNOWN
                 """.getBytes(StandardCharsets.UTF_8)).valid());
+    }
+
+    @Test
+    void importsValidatedInventoryWithProvidedStatuses() {
+        when(personRepository.existsById(10)).thenReturn(true);
+        when(personRepository.existsById(11)).thenReturn(true);
+        when(skillRepository.findById(20)).thenReturn(Optional.of(approvedSkill(20)));
+        when(skillRepository.findById(21)).thenReturn(Optional.of(approvedSkill(21)));
+        when(levelRepository.existsById(1)).thenReturn(true);
+        when(levelRepository.existsById(3)).thenReturn(true);
+        List<PersonSkill> savedRecords = new ArrayList<>();
+        doAnswer(invocation -> {
+            Iterable<PersonSkill> records = invocation.getArgument(0);
+            records.forEach(savedRecords::add);
+            return savedRecords;
+        }).when(personSkillRepository).saveAll(any());
+
+        InventoryImportResult result = service.importInventory("""
+                personId,skillId,skillProficiencyLevelId,status
+                10,20,1,REQUESTED
+                11,21,3,APPROVED
+                """.getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(2, result.importedCount());
+        assertEquals(ApprovalStatus.REQUESTED, savedRecords.get(0).getStatus());
+        assertEquals(ApprovalStatus.APPROVED, savedRecords.get(1).getStatus());
+        verify(personSkillRepository).saveAll(any());
+    }
+
+    @Test
+    void rejectsWholeInventoryImportWhenAnyRowIsInvalid() {
+        when(personRepository.existsById(10)).thenReturn(true);
+        when(personRepository.existsById(404)).thenReturn(false);
+        when(skillRepository.findById(20)).thenReturn(Optional.of(approvedSkill(20)));
+        when(levelRepository.existsById(1)).thenReturn(true);
+
+        var result = service.validateInventoryImport("""
+                personId,skillId,skillProficiencyLevelId,status
+                10,20,1,REQUESTED
+                404,20,1,APPROVED
+                """.getBytes(StandardCharsets.UTF_8));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream().anyMatch(error ->
+                error.contains("Row 3") && error.contains("personId 404 does not exist")));
+        assertThrows(IllegalArgumentException.class, () -> service.importInventory("""
+                personId,skillId,skillProficiencyLevelId,status
+                10,20,1,REQUESTED
+                404,20,1,APPROVED
+                """.getBytes(StandardCharsets.UTF_8)));
+        verify(personSkillRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void rejectsDuplicateInventoryRowsAndExistingAssociations() {
+        when(personRepository.existsById(10)).thenReturn(true);
+        when(skillRepository.findById(20)).thenReturn(Optional.of(approvedSkill(20)));
+        when(levelRepository.existsById(1)).thenReturn(true);
+        when(personSkillRepository.existsById(new PersonSkillId(10, 20))).thenReturn(true);
+
+        var result = service.validateInventoryImport("""
+                personId,skillId,skillProficiencyLevelId,status
+                10,20,1,REQUESTED
+                10,20,1,APPROVED
+                """.getBytes(StandardCharsets.UTF_8));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream().anyMatch(error -> error.contains("already exist")));
+        assertTrue(result.errors().stream().anyMatch(error -> error.contains("duplicated in this file")));
+        verify(personSkillRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void reportsMalformedInventoryRowsAndUnapprovedSkills() {
+        when(personRepository.existsById(10)).thenReturn(true);
+        Skill requestedSkill = new Skill();
+        requestedSkill.setSkillId(20);
+        requestedSkill.setStatus(ApprovalStatus.REQUESTED);
+        when(skillRepository.findById(20)).thenReturn(Optional.of(requestedSkill));
+
+        var result = service.validateInventoryImport("""
+                personId,skillId,skillProficiencyLevelId,status
+                10,20,1,REQUESTED
+                10,20,1
+                """.getBytes(StandardCharsets.UTF_8));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream().anyMatch(error -> error.contains("skillId 20 is not approved")));
+        assertTrue(result.errors().stream().anyMatch(error -> error.contains("exactly 4 columns")));
+        verify(personSkillRepository, never()).saveAll(any());
     }
 
     @Test
@@ -261,6 +354,13 @@ class DataOpsServiceImplTest {
 
         assertThrows(IllegalStateException.class, () -> service.restoreBackup(1));
         verify(backupRunner, never()).restoreBackup(any(), any(), any(), any());
+    }
+
+    private Skill approvedSkill(int id) {
+        Skill skill = new Skill();
+        skill.setSkillId(id);
+        skill.setStatus(ApprovalStatus.APPROVED);
+        return skill;
     }
 
 }

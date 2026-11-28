@@ -1,52 +1,52 @@
-export type DepartmentRow = { department: string; employees: number; advancedExpertPairs: number; pendingPairs: number; takeaway: string }
-export type ProficiencyCount = { level: string; assignments: number }
-export type QuarterValue = { quarter: string; approvedAssignments: number }
+import { getOrganizationHierarchy, getOverallSkillCapacity, getSkillCapacity, type OrganizationHierarchy } from './organization'
+
+export type OrganizationOption = { id: number, name: string }
+export type DepartmentRow = { department: string, employees: number, advancedExpertPairs: number }
+export type ProficiencyCount = { level: string, assignments: number }
 
 export type ReportsData = {
-  departments: DepartmentRow[]
+  employeesRepresented: number
+  skillsRepresented: number
+  approvedAssignments: number
   proficiencies: ProficiencyCount[]
-  trend: QuarterValue[]
+  departments: DepartmentRow[]
+  periodLabel: string
 }
 
-// TODO: pull from backend eventually
-export async function getReportsData(): Promise<ReportsData> {
+export function flattenOrganizations(orgs: OrganizationHierarchy[]): OrganizationOption[] {
+  return orgs.flatMap((org) => [{ id: org.organizationID, name: org.organizationName }, ...flattenOrganizations(org.children)])
+}
+
+export async function getOrganizationOptions(): Promise<OrganizationOption[]> {
+  return flattenOrganizations(await getOrganizationHierarchy())
+}
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+
+// Levels come back lowest to highest, so the last two are Advanced and Expert.
+export const advancedExpertCount = (counts: Record<string, number>) => sum(Object.values(counts).slice(-2))
+
+// Approved assignments only. Pass an organization id to narrow the report to it.
+export async function getReportsData(orgId?: number): Promise<ReportsData> {
+  const organizations = await getOrganizationOptions()
+  const selected = orgId === undefined ? organizations : organizations.filter((org) => org.id === orgId)
+  const [overall, ...departmentCapacities] = await Promise.all([
+    orgId === undefined ? getOverallSkillCapacity() : getSkillCapacity(orgId),
+    ...selected.map((org) => getSkillCapacity(org.id)),
+  ])
+  const proficiencies = Object.entries(overall.proficiencyDistribution)
+    .map(([level, assignments]) => ({ level, assignments }))
+
   return {
-    departments: [
-      { department: 'Engineering', employees: 100, advancedExpertPairs: 18, pendingPairs: 6, takeaway: 'Highest advanced/expert count and largest employee base.' },
-      { department: 'Product', employees: 36, advancedExpertPairs: 14, pendingPairs: 4, takeaway: '14 Advanced/Expert assignments; 4 pending assignments.' },
-      { department: 'Operations', employees: 28, advancedExpertPairs: 10, pendingPairs: 8, takeaway: 'Smaller advanced/expert base with more pending reviews.' },
-      { department: 'Finance', employees: 22, advancedExpertPairs: 15, pendingPairs: 3, takeaway: 'Highest Advanced/Expert assignment density per employee.' },
-    ],
-
-    proficiencies: [
-      { level: 'Beginner', assignments: 36 },
-      { level: 'Intermediate', assignments: 91 },
-      { level: 'Advanced', assignments: 40 },
-      { level: 'Expert', assignments: 17 },
-    ],
-
-    trend: [
-      { quarter: 'Q2 2025', approvedAssignments: 120 },
-      { quarter: 'Q3 2025', approvedAssignments: 132 },
-      { quarter: 'Q4 2025', approvedAssignments: 148 },
-      { quarter: 'Q1 2026', approvedAssignments: 5 },
-      { quarter: 'Q2 2026', approvedAssignments: 168 },
-      { quarter: 'Q3 2026', approvedAssignments: 184 },
-    ],
-  }
-}
-
-export type ReportFilterOptions = {
-  teams: string[]
-  skills: string[]
-  categories: string[]
-}
-
-// TODO: move to organization/catalog modules once those exist
-export async function getReportFilterOptions(): Promise<ReportFilterOptions> {
-  return {
-    teams: ['Platform', 'Growth', 'Support', 'Revenue Strategy'],
-    skills: ['React', 'Java', 'Python', 'AWS', 'SQL', 'Communication'],
-    categories: ['Software Engineering', 'Data & Analytics', 'Cloud & DevOps', 'Professional Skills'],
+    employeesRepresented: overall.employeesWithSkills,
+    skillsRepresented: overall.distinctSkills,
+    approvedAssignments: sum(proficiencies.map((item) => item.assignments)),
+    proficiencies,
+    departments: selected.map((org, index) => ({
+      department: org.name,
+      employees: departmentCapacities[index].employeesWithSkills,
+      advancedExpertPairs: advancedExpertCount(departmentCapacities[index].proficiencyDistribution),
+    })),
+    periodLabel: `As of ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`,
   }
 }

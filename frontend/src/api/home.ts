@@ -1,3 +1,5 @@
+import { getReportsData } from './reports'
+
 export type InventorySummary = {
   employeesRepresented: number
   skillsRepresented: number
@@ -6,13 +8,14 @@ export type InventorySummary = {
   periodLabel: string
 }
 
-// TODO: sync with backend
+// Organization-wide summary, built from the same data as the Data Reports page.
 export async function getInventorySummary(): Promise<InventorySummary> {
+  const reports = await getReportsData()
   return {
-    employeesRepresented: 128,
-    skillsRepresented: 42,
-    approvedAssignments: 184,
-    departmentsRepresented: 4,
-    periodLabel: 'Q3 2026 · quarter ended 30 Sep',
+    employeesRepresented: reports.employeesRepresented,
+    skillsRepresented: reports.skillsRepresented,
+    approvedAssignments: reports.approvedAssignments,
+    departmentsRepresented: reports.departments.filter((row) => row.employees > 0).length,
+    periodLabel: reports.periodLabel,
   }
 }

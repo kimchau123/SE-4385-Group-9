@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { employees, initialSkills, navItems, type Page, type Skill } from './data'
+import { initialSkills, navItems, type Page, type Skill } from './data'
 import { Icon } from './components/ui'
 import { AddSkillPage } from './pages/AddSkillPage'
 import { CatalogPage } from './pages/CatalogPage'
@@ -47,10 +47,6 @@ function Workspace() {
     const matchesText = `${skill.name} ${skill.category}`.toLowerCase().includes(query.toLowerCase())
     return matchesText && (category === 'All categories' || skill.category === category) && (statusFilter === 'All' || skill.status === statusFilter)
   }), [skills, query, category, statusFilter])
-
-  const filteredEmployees = employees.filter((employee) =>
-    `${employee.name} ${employee.email} ${employee.department} ${employee.team}`.toLowerCase().includes(employeeQuery.toLowerCase()),
-  )
 
   const navigate = (nextPage: Page) => {
     setPage(nextPage)
@@ -113,7 +109,7 @@ function Workspace() {
           {page === 'Home' && <HomePage navigate={navigate} />}
           {page === 'Skills Catalog' && <CatalogPage skills={filteredSkills} allSkills={skills} selectedSkill={selectedSkill} setSelectedSkill={setSelectedSkill} query={query} setQuery={setQuery} category={category} setCategory={setCategory} statusFilter={statusFilter} setStatusFilter={setStatusFilter} navigate={navigate} />}
           {page === 'Add Skill' && <AddSkillPage onSubmit={submitSkill} onCancel={() => navigate('Skills Catalog')} />}
-          {page === 'Skills Inventory' && <InventoryPage employeeQuery={employeeQuery} setEmployeeQuery={setEmployeeQuery} filteredEmployees={filteredEmployees} selectedEmployee={selectedEmployee} setSelectedEmployee={setSelectedEmployee} />}
+          {page === 'Skills Inventory' && <InventoryPage />}
           {page === 'Organization' && <OrganizationPage employeeQuery={employeeQuery} setEmployeeQuery={setEmployeeQuery} selectedOrg={selectedOrg} setSelectedOrg={setSelectedOrg} selectedEmployee={selectedEmployee} setSelectedEmployee={setSelectedEmployee} navigate={navigate} />}
           {page === 'Data Reports' && <ReportsPage />}
         </div>

@@ -3,6 +3,7 @@ import { getInventorySummary, type InventorySummary } from '../api/home'
 import { getReportFilterOptions, getReportsData, type ReportFilterOptions, type ReportsData } from '../api/reports'
 import { MiniMetric, PageIntro, StatCard } from '../components/ui'
 import { useAuth } from '../auth/useAuth'
+import { DataOperationsPanel } from '../components/DataOperationsPanel'
 
 export function ReportsPage() {
   const {isAdmin} = useAuth()
@@ -113,5 +114,6 @@ export function ReportsPage() {
         <MiniMetric label="Compact takeaway" value={compactTakeaway} note="" />
       </div>
     </section>
+    {isAdmin && <DataOperationsPanel />}
   </>
 }

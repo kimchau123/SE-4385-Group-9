@@ -37,6 +37,13 @@ mvn test
 
 Project endpoints are rooted at `/api/projects`.
 
+## Organization endpoints
+
+- `GET /api/organizations/hierarchy` — return the full organization tree as a list of root nodes, each with `organizationId`, `organizationName`, `managerPersonId`, `managerName`, `memberCount`, and nested `children`.
+- `GET /api/organizations/{orgId}/hierarchy` — return the tree rooted at one organization; returns `404` if the organization does not exist.
+- `GET /api/organizations/{orgId}/members` — list people who are direct members of an organization, sorted by name; returns `404` if the organization does not exist.
+- `GET /api/organizations/{orgId}/members?includeSubOrganizations=true` — list members of the organization and of every organization beneath it in the tree.
+
 ## Authentication
 
 Every `/api/**` request needs HTTP Basic credentials: the **person id** as the username and the shared demo password (`demo123` by default, set with `AUTH_DEMO_PASSWORD`). `GET /api/auth/me` returns the logged-in user (`personId`, `personName`, `role`, `isAdmin`).

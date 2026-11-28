@@ -2,6 +2,7 @@ package com.group9.skillshub.dataops.controller;
 
 import com.group9.skillshub.dataops.dto.BackupResult;
 import com.group9.skillshub.dataops.dto.ImportResult;
+import com.group9.skillshub.dataops.dto.InventoryImportResult;
 import com.group9.skillshub.dataops.service.DataOpsService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -36,6 +37,17 @@ public class DataOpsController {
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> uploadSkills(@RequestParam("file") MultipartFile file) {
         ImportResult result = dataOpsService.importSkillsCatalog(readCsvFile(file));
+        return ResponseEntity.status(HttpStatus.CREATED).body(result);
+    }
+
+    @PostMapping(value = "/inventory/validate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> validateInventoryImport(@RequestParam("file") MultipartFile file) {
+        return ResponseEntity.ok(dataOpsService.validateInventoryImport(readCsvFile(file)));
+    }
+
+    @PostMapping(value = "/inventory/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> importInventory(@RequestParam("file") MultipartFile file) {
+        InventoryImportResult result = dataOpsService.importInventory(readCsvFile(file));
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 

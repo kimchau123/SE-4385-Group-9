@@ -124,8 +124,36 @@ Data operations are exposed at `/api/dataops` and require `ROLE_ADMIN`:
 
 - `POST /api/dataops/validate` — validate an uploaded CSV.
 - `POST /api/dataops/import` — import valid skills with `REQUESTED` status.
+- `POST /api/dataops/inventory/validate` — validate an inventory CSV upload.
+- `POST /api/dataops/inventory/import` — import valid inventory rows atomically.
 - `GET /api/dataops/imports/{importId}` — retrieve import history.
 - `GET /api/dataops/report?orgId={id}` — download an organization inventory CSV.
 - `POST /api/dataops/backups` — create a PostgreSQL backup.
 - `POST /api/dataops/backups/{backupId}/restore` — restore a verified backup.
 
+### Skills Inventory CSV import
+
+Upload the CSV as multipart form data in the `file` field. The file must be UTF-8
+(an optional UTF-8 BOM is accepted), no larger than 5 MB, and use these exact
+headers in this order:
+
+```csv
+personId,skillId,skillProficiencyLevelId,status
+123,7,2,REQUESTED
+```
+
+Each row creates one inventory association. IDs must be positive and refer to an
+existing person, an approved catalog skill, and a proficiency level (1–5). `status` must be
+`REQUESTED`, `APPROVED`, or `CANCELED`. An `(personId, skillId)` pair may appear
+only once in the file and must not already exist in inventory; imports do not
+update existing rows. The validation endpoint returns all detected row-level
+errors (up to 100). The import endpoint validates the complete file before
+writing and persists all rows in one transaction, so an invalid file cannot
+leave a partial import.
+
+Validate first, then import:
+
+```powershell
+curl.exe -F "file=@inventory.csv" http://localhost:8080/api/dataops/inventory/validate
+curl.exe -F "file=@inventory.csv" http://localhost:8080/api/dataops/inventory/import
+```

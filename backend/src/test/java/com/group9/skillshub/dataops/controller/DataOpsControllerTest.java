@@ -3,6 +3,7 @@ package com.group9.skillshub.dataops.controller;
 import com.group9.skillshub.dataops.dto.BackupResult;
 import com.group9.skillshub.dataops.dto.ImportResult;
 import com.group9.skillshub.dataops.dto.ImportValidationResult;
+import com.group9.skillshub.dataops.dto.InventoryImportResult;
 import com.group9.skillshub.dataops.service.DataOpsService;
 import com.group9.skillshub.common.ApiExceptionHandler;
 import com.group9.skillshub.common.ResourceNotFoundException;
@@ -86,6 +87,40 @@ class DataOpsControllerTest {
                 .andExpect(header().string("Content-Disposition",
                         "attachment; filename=\"inventory-org-2.csv\""))
                 .andExpect(content().bytes(report));
+    }
+
+    @Test
+    void validatesAndImportsInventoryCsvAsAdmin() throws Exception {
+        MockMultipartFile csv = new MockMultipartFile(
+                "file", "inventory.csv", "text/csv",
+                ("personId,skillId,skillProficiencyLevelId,status\n"
+                        + "10,20,1,REQUESTED\n").getBytes(StandardCharsets.UTF_8));
+        when(dataOpsService.validateInventoryImport(any(byte[].class)))
+                .thenReturn(new ImportValidationResult(true, 1, java.util.List.of()));
+        when(dataOpsService.importInventory(any(byte[].class)))
+                .thenReturn(new InventoryImportResult(1, "IMPORTED", "Imported 1 inventory records"));
+
+        mockMvc.perform(multipart("/api/dataops/inventory/validate").file(csv)
+                        .with(user("1").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true));
+
+        mockMvc.perform(multipart("/api/dataops/inventory/import").file(csv)
+                        .with(user("1").roles("ADMIN")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.importedCount").value(1));
+    }
+
+    @Test
+    void deniesInventoryImportToNonAdmin() throws Exception {
+        MockMultipartFile csv = new MockMultipartFile(
+                "file", "inventory.csv", "text/csv",
+                "personId,skillId,skillProficiencyLevelId,status\n10,20,1,REQUESTED\n"
+                        .getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(multipart("/api/dataops/inventory/import").file(csv)
+                        .with(user("2").roles("USER")))
+                .andExpect(status().isForbidden());
     }
 
     @Test

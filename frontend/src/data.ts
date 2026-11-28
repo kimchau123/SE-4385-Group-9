@@ -1,4 +1,4 @@
-export type Page = 'Home' | 'Skills Catalog' | 'Skills Inventory' | 'Organization' | 'Data Reports' | 'Add Skill'
+export type Page = 'Home' | 'Skills Catalog' | 'Skills Inventory' | 'Projects' | 'Organization' | 'Data Reports' | 'Add Skill'
 export type SkillStatus = 'Active' | 'Pending' | 'Deprecated'
 export type Skill = {
   name: string
@@ -39,6 +39,7 @@ export const navItems: { page: Page; icon: string }[] = [
   { page: 'Home', icon: 'home' },
   { page: 'Skills Catalog', icon: 'catalog' },
   { page: 'Skills Inventory', icon: 'layers' },
+  { page: 'Projects', icon: 'projects' },
   { page: 'Organization', icon: 'organization' },
   { page: 'Data Reports', icon: 'chart' },
 ]

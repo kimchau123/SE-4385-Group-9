@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
-import { createBackup, downloadInventoryReport, importSkills, restoreBackup, validateImport, type BackupResult, type ImportResult, type ImportValidationResult } from '../api/dataops'
+import { createBackup, downloadInventoryReport, importInventory, importSkills, restoreBackup, validateImport, validateInventoryImport, type BackupResult, type ImportResult, type ImportValidationResult, type InventoryImportResult } from '../api/dataops'
 import { getOrganizationHierarchy, type OrganizationHierarchy } from '../api/organization'
 
 type OrgOption = { id: number, name: string }
@@ -15,6 +15,9 @@ export function DataOperationsPanel() {
   const [file, setFile] = useState<File | null>(null)
   const [validation, setValidation] = useState<ImportValidationResult | null>(null)
   const [importResult, setImportResult] = useState<ImportResult | null>(null)
+  const [inventoryFile, setInventoryFile] = useState<File | null>(null)
+  const [inventoryValidation, setInventoryValidation] = useState<ImportValidationResult | null>(null)
+  const [inventoryImportResult, setInventoryImportResult] = useState<InventoryImportResult | null>(null)
   const [orgs, setOrgs] = useState<OrgOption[]>([])
   const [orgId, setOrgId] = useState('')
   const [backup, setBackup] = useState<BackupResult | null>(null)
@@ -62,6 +65,27 @@ export function DataOperationsPanel() {
     setValidation(null)
   })
 
+  const chooseInventoryFile = (event: ChangeEvent<HTMLInputElement>) => {
+    setInventoryFile(event.target.files?.[0] ?? null)
+    setInventoryValidation(null)
+    setInventoryImportResult(null)
+  }
+
+  const validateInventory = () => run(async () => {
+    if (inventoryFile) {
+      setInventoryImportResult(null)
+      setInventoryValidation(await validateInventoryImport(inventoryFile))
+    }
+  })
+
+  const confirmInventoryImport = () => run(async () => {
+    if (!inventoryFile) return
+    const result = await importInventory(inventoryFile)
+    setInventoryImportResult(result)
+    setInventoryValidation(null)
+    return result.message
+  })
+
   const exportReport = () => run(async () => {
     const blob = await downloadInventoryReport(Number(orgId))
     const url = URL.createObjectURL(blob)
@@ -86,7 +110,7 @@ export function DataOperationsPanel() {
   return (
     <section className="panel dataops-panel">
       <h2>Data operations</h2>
-      <p>Administrator tools for importing the skills catalog, exporting inventory reports, and managing backups.</p>
+      <p>Administrator tools for importing skills and inventory, exporting reports, and managing backups.</p>
       {message && <p className={`inventory-message ${message.isError ? 'error' : ''}`} role={message.isError ? 'alert' : 'status'}>{message.text}</p>}
       <div className="dataops-grid">
         <div className="dataops-card">
@@ -104,6 +128,23 @@ export function DataOperationsPanel() {
                 <small>The file is imported only when every row is valid.</small>
               </>)}
           {importResult && <small>Import #{importResult.importId}: {importResult.importedCount} skills imported ({importResult.status}). {importResult.message}</small>}
+        </div>
+        <div className="dataops-card">
+          <h3>Import skills inventory</h3>
+          <small>CSV columns: personId, skillId, skillProficiencyLevelId, status. Existing people, approved skills, and levels 1–5 are required.</small>
+          <input type="file" accept=".csv,text/csv" disabled={busy} onChange={chooseInventoryFile} />
+          {inventoryFile && <small>Selected: {inventoryFile.name}</small>}
+          <div className="form-actions">
+            <button type="button" className="button button-secondary small" disabled={!inventoryFile || busy} onClick={validateInventory}>Validate</button>
+            <button type="button" className="button button-primary small" disabled={!inventoryValidation?.valid || busy} onClick={confirmInventoryImport}>Import</button>
+          </div>
+          {inventoryValidation && (inventoryValidation.valid
+            ? <small>{inventoryValidation.rowCount} rows are valid and ready to import.</small>
+            : <>
+                <ul className="dataops-errors">{inventoryValidation.errors.map((error, index) => <li key={index}>{error}</li>)}</ul>
+                <small>The file is imported only when every row is valid.</small>
+              </>)}
+          {inventoryImportResult && <small>{inventoryImportResult.importedCount} inventory records imported ({inventoryImportResult.status}).</small>}
         </div>
         <div className="dataops-card">
           <h3>Export inventory report</h3>

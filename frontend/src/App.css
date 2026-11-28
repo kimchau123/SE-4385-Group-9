@@ -2343,3 +2343,57 @@ tbody tr.row-selected {
   color: #a3403b;
   background: #fbefed;
 }
+
+.dataops-panel > p {
+  margin: 4px 0 9px;
+  color: #888b94;
+  font-size: 7px;
+  line-height: 1.45;
+}
+
+.dataops-panel h2 {
+  font-size: 11px;
+}
+
+.dataops-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dataops-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid #e4e5e9;
+  border-radius: 6px;
+}
+
+.dataops-card h3 {
+  margin: 0;
+  font-size: 9px;
+}
+
+.dataops-card small {
+  color: #888b94;
+  font-size: 7px;
+}
+
+.dataops-card select,
+.dataops-card input {
+  height: 24px;
+  padding: 0 8px;
+  color: #565a63;
+  font-size: 8px;
+  background: #fff;
+  border: 1px solid #e2e3e7;
+  border-radius: 5px;
+}
+
+.dataops-errors {
+  margin: 0;
+  padding-left: 14px;
+  color: #a3403b;
+  font-size: 7px;
+}

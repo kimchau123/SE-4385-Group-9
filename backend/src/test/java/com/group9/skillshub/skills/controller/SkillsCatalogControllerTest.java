@@ -273,6 +273,20 @@ class SkillsCatalogControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "USER")
+    void deleteAndRenameReturn403ForNonAdmin() throws Exception {
+        mockMvc.perform(delete("/api/skills/13")).andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/skills/proficiency-levels/2")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"skillProficiencyLevelName": "Novice"}
+                                """))
+                .andExpect(status().isForbidden());
+        verify(catalogService, never()).deleteSkill(13);
+        verify(catalogService, never()).updateProficiencyLevel(eq(2), any());
+    }
+
+    @Test
     @WithAnonymousUser
     void requestsWithoutLoginReturn401() throws Exception {
         mockMvc.perform(get("/api/skills"))

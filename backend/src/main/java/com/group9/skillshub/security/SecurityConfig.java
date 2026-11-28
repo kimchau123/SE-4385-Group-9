@@ -35,6 +35,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/inventory/proficiency/status", "/api/inventory/assignments/status").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/skills/*/approve", "/api/skills/*/deny").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/skills/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/skills/proficiency-levels/*").hasRole("ADMIN")
                         .requestMatchers("/api/dataops/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .httpBasic(basic -> basic.authenticationEntryPoint(errors))

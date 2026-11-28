@@ -118,7 +118,7 @@ class SkillsCatalogApiIntegrationTest {
     void unusedSkillCanBeDeleted() throws Exception {
         int skillId = createSkill("Temporary skill");
 
-        mockMvc.perform(delete("/api/skills/{id}", skillId).with(httpBasic(plannerId, PASSWORD)))
+        mockMvc.perform(delete("/api/skills/{id}", skillId).with(httpBasic(adminId, PASSWORD)))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/skills/{id}", skillId).with(httpBasic(plannerId, PASSWORD)))
@@ -133,7 +133,7 @@ class SkillsCatalogApiIntegrationTest {
                 .andExpect(jsonPath("$[0].skillProficiencyLevelName").value("Beginner"))
                 .andExpect(jsonPath("$[4].skillProficiencyLevelName").value("Expert"));
 
-        mockMvc.perform(put("/api/skills/proficiency-levels/2").with(httpBasic(plannerId, PASSWORD))
+        mockMvc.perform(put("/api/skills/proficiency-levels/2").with(httpBasic(adminId, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"skillProficiencyLevelName": "Novice"}
@@ -142,7 +142,7 @@ class SkillsCatalogApiIntegrationTest {
                 .andExpect(jsonPath("$.skillProficiencyLevelId").value(2))
                 .andExpect(jsonPath("$.skillProficiencyLevelName").value("Novice"));
 
-        mockMvc.perform(put("/api/skills/proficiency-levels/2").with(httpBasic(plannerId, PASSWORD))
+        mockMvc.perform(put("/api/skills/proficiency-levels/2").with(httpBasic(adminId, PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"skillProficiencyLevelName": "expert"}

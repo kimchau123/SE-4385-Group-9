@@ -2,14 +2,44 @@
 
 Spring Boot REST API for Skills Hub project and staffing-demand management. The module uses Spring Data JPA with PostgreSQL; schema updates are managed with Hibernate for the initial development phase.
 
+## Install and run locally on Windows
+
+1. Download and run the PostgreSQL installer from the [official PostgreSQL Windows download page](https://www.postgresql.org/download/windows/). Install PostgreSQL Server, pgAdmin, and the Command Line Tools (`psql`).
+2. During setup, choose a password for the PostgreSQL database user `postgres`. Save it somewhere secure; it is separate from the Skills Hub demo login password. Keep the default port `5432` unless you have a reason to change it.
+3. Open pgAdmin and connect to the server you installed using the `postgres` password. In the Object Explorer, right-click **Databases** → **Create** → **Database…**. Name it `skillshub`, keep `postgres` as the owner, and save.
+4. Open a PowerShell terminal and change to this repository's `backend` directory:
+
+   ```powershell
+   cd C:\path\to\SE-4385-Group-9\backend
+   ```
+
+   Replace the example path with the location where you cloned the repository. Run these three commands in the same PowerShell terminal. Enter the PostgreSQL `postgres` password when prompted; it will not be displayed as you type.
+
+   ```powershell
+   $securePassword = Read-Host "PostgreSQL password" -AsSecureString
+   $env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", $securePassword).Password
+   mvn spring-boot:run
+   ```
+
+   Leave this terminal open while using the API. A successful startup includes `Started SkillsHubApplication`. Press **Ctrl+C** in this terminal to stop it. The `DB_PASSWORD` environment variable lasts only for this terminal session; repeat the first two commands in a new terminal before starting the backend again.
+
+5. To use the documented demo accounts and sample records, first stop the backend with **Ctrl+C**, then load the seed file from pgAdmin's Query Tool (open `skillshub_seed.sql` and execute it) or with `psql`:
+
+   ```powershell
+   & "C:\Program Files\PostgreSQL\19\bin\psql.exe" -h localhost -p 5432 -U postgres -d skillshub -v ON_ERROR_STOP=1 -f "C:\path\to\SE-4385-Group-9\backend\skillshub_seed.sql"
+   ```
+
+   Replace the example repository path if needed. If PostgreSQL was installed in a different folder or version, adjust the `psql.exe` path. The seed script **truncates existing application data** in `skillshub` before inserting the sample dataset. Do not run it if you need to keep existing application data. Restart the backend after seeding. Demo accounts use the person ID as the username and `demo123` as the password by default; see [Authentication](#authentication).
+
 ## Configuration
 
-Set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` to configure the PostgreSQL connection. Defaults target a local `skillshub` database with the local `postgres` credentials.
+The backend defaults to `jdbc:postgresql://localhost:5432/skillshub`, username `postgres`, and password `postgres`. For a local installation with a different password, the PowerShell steps above set `DB_PASSWORD` for the current terminal. You can also configure `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` as environment variables to use a different database or credentials.
 
 ## Run and test
 
-```bash
-mvn spring-boot:run
+Run `mvn spring-boot:run` from the `backend` directory after configuring the database connection. Run the test suite with:
+
+```powershell
 mvn test
 ```
 
@@ -98,3 +128,4 @@ Data operations are exposed at `/api/dataops` and require `ROLE_ADMIN`:
 - `GET /api/dataops/report?orgId={id}` — download an organization inventory CSV.
 - `POST /api/dataops/backups` — create a PostgreSQL backup.
 - `POST /api/dataops/backups/{backupId}/restore` — restore a verified backup.
+

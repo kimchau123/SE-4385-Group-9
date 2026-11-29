@@ -6,6 +6,7 @@ import { CatalogPage } from './pages/CatalogPage'
 import { HomePage } from './pages/HomePage'
 import { InventoryPage } from './pages/InventoryPage'
 import { OrganizationPage } from './pages/OrganizationPage'
+import { ProjectsPage } from './pages/ProjectsPage'
 import { ReportsPage } from './pages/ReportsPage'
 import './App.css'
 import { useAuth } from './auth/useAuth' 
@@ -110,6 +111,7 @@ function Workspace() {
           {page === 'Skills Catalog' && <CatalogPage skills={filteredSkills} allSkills={skills} selectedSkill={selectedSkill} setSelectedSkill={setSelectedSkill} query={query} setQuery={setQuery} category={category} setCategory={setCategory} statusFilter={statusFilter} setStatusFilter={setStatusFilter} navigate={navigate} />}
           {page === 'Add Skill' && <AddSkillPage onSubmit={submitSkill} onCancel={() => navigate('Skills Catalog')} />}
           {page === 'Skills Inventory' && <InventoryPage />}
+          {page === 'Projects' && <ProjectsPage />}
           {page === 'Organization' && <OrganizationPage employeeQuery={employeeQuery} setEmployeeQuery={setEmployeeQuery} selectedOrg={selectedOrg} setSelectedOrg={setSelectedOrg} selectedEmployee={selectedEmployee} setSelectedEmployee={setSelectedEmployee} navigate={navigate} />}
           {page === 'Data Reports' && <ReportsPage />}
         </div>

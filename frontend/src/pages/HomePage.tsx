@@ -2,29 +2,36 @@ import { useEffect, useState } from 'react'
 import type { Page } from '../data'
 import { getInventorySummary, type InventorySummary } from '../api/home'
 import { Icon, Metric, PageIntro } from '../components/ui'
+import { useAuth } from '../auth/useAuth'
 
 export function HomePage({ navigate }: { navigate: (page: Page) => void }) {
+  const { isAdmin } = useAuth()
   const cards: { title: Page; desc: string; note: string; icon: string }[] = [
     { title: 'Skills Catalog', desc: 'Explore the master definitions that give skills a shared meaning.', note: 'Skill definitions, categories and types', icon: 'catalog' },
     { title: 'Skills Inventory', desc: 'See how catalog skills are assigned to employees across the workforce.', note: 'Proficiency, approval status and certifications', icon: 'layers' },
     { title: 'Organization', desc: 'Understand the people and reporting relationships behind your workforce.', note: 'Departments, teams and employee profiles', icon: 'organization' },
-    { title: 'Data Reports', desc: 'Review workforce insight drawn from approved skill assignments.', note: 'Summaries, distributions, coverage and history', icon: 'chart' },
+    { title: 'Data Reports', desc: 'Review workforce insight drawn from approved skill assignments.', note: 'Summaries, distributions, and coverage', icon: 'chart' },
   ]
 
   const roles = [
     ['Workforce Planner', 'Maintain the master catalog and submit skill additions or updates for administrative approval.', 'Skills Catalog'],
     ['Resource Manager', 'Find people, maintain employee–skill associations, and track certifications and their verification.', 'Skills Inventory · Organization'],
-    ['Organizational Leader', 'View people and skills, review inventory summaries, and understand workforce coverage and history.', 'Organization · Data Reports'],
+    ['Organizational Leader', 'View people and skills, review inventory summaries, and understand workforce coverage.', 'Organization · Data Reports'],
     ['Business Operations / Admin', 'Manage data imports and exports, backup and restore, and review additional-skill submissions.', 'Data operations and submission review'],
   ]
   
   const [summary, setSummary] = useState<InventorySummary | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
 
   useEffect(() => {
     let active = true
-    getInventorySummary().then((data) => {
-      if (active) setSummary(data)
-    })
+    getInventorySummary()
+      .then((data) => {
+        if (active) setSummary(data)
+      })
+      .catch(() => {
+        if (active) setLoadFailed(true)
+      })
     return () => {
       active = false
     }
@@ -46,7 +53,7 @@ export function HomePage({ navigate }: { navigate: (page: Page) => void }) {
     </section>
     <div className="connection-strip"><strong>How it connects</strong><span>Catalog defines skills</span><Icon name="arrow" size={14} /><span>Inventory links skills to people in your organization</span><Icon name="arrow" size={14} /><span>Reports turn approved assignments into insight</span></div>
     <section className="panel glance-panel">
-      <div className="panel-heading"><h2>Inventory at a glance</h2><span className="subtle-tag">Illustrative data</span><small>{summary?.periodLabel ?? 'Loading…'}</small></div>
+      <div className="panel-heading"><h2>Inventory at a glance</h2><small>{summary?.periodLabel ?? (loadFailed ? 'Could not load data' : 'Loading…')}</small></div>
       <div className="metric-row">
         <Metric value={display(summary?.employeesRepresented)} label="Employees represented" note="Distinct employees with approved assignments" />
         <Metric value={display(summary?.skillsRepresented)} label="Skills represented" note="Distinct skills in approved assignments" />
@@ -56,7 +63,7 @@ export function HomePage({ navigate }: { navigate: (page: Page) => void }) {
       <p className="footnote">Reporting scope only — these figures are not total organization headcount or the total master skills catalog.</p>
     </section>
     <section className="panel role-panel"><div className="panel-heading"><h2>Find your workspace</h2><p>A guide to how each role uses Skills Hub. Your assigned permissions determine what you can view or maintain.</p></div>
-      <div className="role-grid">{roles.map(([role, desc, links], index) => <div key={role} className="role-card"><strong>{role}</strong><small>Role guide</small>{index === 2 && <span className="current-role">Your current role</span>}<p>{desc}</p><span>{links}</span></div>)}</div>
+      <div className="role-grid">{roles.map(([role, desc, links], index) => <div key={role} className="role-card"><strong>{role}</strong><small>Role guide</small>{index === 3 && isAdmin && ( <span className="current-role">Admin access</span> )}<p>{desc}</p><span>{links}</span></div>)}</div>
     </section>
   </>
 }

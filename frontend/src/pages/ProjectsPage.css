@@ -1,0 +1,120 @@
+.projects-notice {
+  margin: 0 0 12px;
+  padding: 7px 10px;
+  color: #5d6372;
+  font-size: 9px;
+  line-height: 1.5;
+  background: #fff;
+  border: 1px solid #e5e6ea;
+  border-radius: 5px;
+}
+
+/* Project list cards reuse .employee-card for the border and selected state. */
+.project-card {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+
+.project-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.project-card strong {
+  color: #3a3c44;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.project-card small {
+  color: #888b94;
+  font-size: 7px;
+}
+
+.resource-search .filter-tabs {
+  margin: 4px 0 8px;
+}
+
+/* Create and edit form. */
+.project-form {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+}
+
+.project-form h2 {
+  font-size: 12px;
+}
+
+.project-form label {
+  display: grid;
+  gap: 5px;
+  color: #353740;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.project-form input,
+.project-form select {
+  width: 100%;
+  min-height: 31px;
+  padding: 0 10px;
+  color: #373a43;
+  font-size: 9px;
+  font-weight: 400;
+  background: #fff;
+  border: 1px solid #dfe1e6;
+  border-radius: 5px;
+  box-sizing: border-box;
+}
+
+.project-form input:focus,
+.project-form select:focus {
+  border-color: #839bd7;
+  outline: 0;
+  box-shadow: 0 0 0 2px #416bd51b;
+}
+
+.project-form-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* Search box inside the inline add forms. */
+.assign-form input {
+  flex: 1 1 140px;
+  min-height: 24px;
+  padding: 0 8px;
+  color: #565a63;
+  font-size: 8px;
+  background: #fff;
+  border: 1px solid #e2e3e7;
+  border-radius: 5px;
+}
+
+.assign-form select:disabled {
+  color: #a3a6ae;
+  background: #f1f2f4;
+}
+
+/* Canceled rows stay visible but quiet. */
+.inventory-table tr.row-muted td,
+.inventory-table tr.row-muted td strong {
+  color: #a3a6ae;
+}
+
+.inventory-table tr.row-muted .approval-badge,
+.inventory-table tr.row-muted .level-badge {
+  opacity: .75;
+}
+
+@media (max-width: 480px) {
+  .project-form-dates {
+    grid-template-columns: 1fr;
+  }
+}

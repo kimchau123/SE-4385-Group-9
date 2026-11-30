@@ -6,6 +6,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 
 @Entity
 @Table(name = "person")
@@ -23,7 +25,11 @@ public class Person {
     private Integer memberOfOrganizationId;
 
     @Column(nullable = false)
-    private int isAdmin;
+    private boolean isAdmin;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 30)
+    private Role role = Role.EMPLOYEE;
 
     public int getPersonId() {
         return personId;
@@ -58,10 +64,18 @@ public class Person {
     }
 
     public boolean isAdmin() {
-        return isAdmin != 0;
+        return isAdmin;
     }
 
-    public void setIsAdmin(int isAdmin) {
+    public void setIsAdmin(boolean isAdmin) {
         this.isAdmin = isAdmin;
+    }
+
+    public Role getRole() {
+        return role != null ? role : Role.EMPLOYEE;
+    }
+
+    public void setRole(Role role) {
+        this.role = role;
     }
 }

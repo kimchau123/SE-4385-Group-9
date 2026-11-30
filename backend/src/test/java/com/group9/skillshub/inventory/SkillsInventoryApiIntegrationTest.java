@@ -2,8 +2,8 @@ package com.group9.skillshub.inventory;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.group9.skillshub.organization.model.Person;
-import com.group9.skillshub.organization.repository.PersonRepository;
+import com.group9.skillshub.organizations.model.Person;
+import com.group9.skillshub.organizations.repository.PersonRepository;
 import com.group9.skillshub.projects.model.ApprovalStatus;
 import com.group9.skillshub.projects.model.Project;
 import com.group9.skillshub.projects.model.RecordStatus;
@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import java.time.LocalDate;
 
@@ -35,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.hibernate.ddl-auto=create-drop"
 })
 @AutoConfigureMockMvc
+@WithMockUser(roles = "ADMIN")
 class SkillsInventoryApiIntegrationTest {
 
     @Autowired

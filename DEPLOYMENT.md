@@ -88,8 +88,12 @@ demo password publicly or use real personal information in a public demo.
 
 - Render free services can sleep when idle and have limited monthly runtime.
 - Neon free databases scale to zero while idle and have limited storage/compute.
-- Render's local filesystem is ephemeral, and the deployment container does not
-  include `pg_dump`/`pg_restore`. Do not rely on the app's backup/restore actions
-  in this deployment; use Neon backups instead.
+- Backup archives are stored in the Neon `database_backup` table, not Render's
+  ephemeral filesystem. Run [`neon/001_backup_archive_storage.sql`](neon/001_backup_archive_storage.sql)
+  in the Neon SQL Editor before deploying the updated backend. The Docker image
+  includes PostgreSQL 17 `pg_dump` and `pg_restore`; Render's local filesystem is
+  used only for temporary files while creating or restoring an archive.
+- Neon database storage limits still apply to backup archives. Download or remove
+  old backups as needed; the application does not currently enforce a retention limit.
 - This setup is a student/demo deployment, not a production availability or
   backup strategy.

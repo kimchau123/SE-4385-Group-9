@@ -9,7 +9,9 @@ RUN mvn -B package -DskipTests
 FROM eclipse-temurin:17-jre-jammy
 
 WORKDIR /app
-RUN apt-get update \
+RUN find /etc/apt -type f \( -name '*.sources' -o -name '*.list' \) \
+    -exec sed -i 's|http://archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g; s|http://security.ubuntu.com/ubuntu|https://security.ubuntu.com/ubuntu|g' {} + \
+    && apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
     && install -d /usr/share/keyrings \
     && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \

@@ -1,3 +1,5 @@
+import { apiUrl } from './client'
+
 export type CurrentUser = {
     personId: number
     personName: string
@@ -10,7 +12,7 @@ export async function login(
     password:string
 ): Promise<CurrentUser> {
     const credentials = btoa(`${personId}:${password}`)
-    const response = await fetch('/api/auth/me', {
+    const response = await fetch(apiUrl('/api/auth/me'), {
         method:'GET',
         headers: {
             Authorization: `Basic ${credentials}`

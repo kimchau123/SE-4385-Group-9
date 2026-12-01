@@ -28,6 +28,10 @@ npm run preview  # Preview the production build after running npm run build
 
 The frontend currently uses illustrative sample data. A Spring Boot API is available in [`backend/`](backend/README.md).
 
+## Cloud demo deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the Render + Neon + Cloudflare Pages setup.
+
 ## Run the backend
 
 Prerequisites: Java 17+, Maven, and PostgreSQL. Create a PostgreSQL database named `skillshub`, then run:

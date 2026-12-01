@@ -1,4 +1,11 @@
 let authorizationHeader: string | null = null
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
+
+export function apiUrl(path: string): string {
+    return `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`
+}
+
 export function setCredentials(
     personId:string,
     password:string
@@ -15,5 +22,5 @@ export async function apiFetch(
     if (authorizationHeader) { 
         headers.set('Authorization', authorizationHeader) 
     } 
-    return fetch(url, {...options, headers }) 
+    return fetch(apiUrl(url), {...options, headers })
 }

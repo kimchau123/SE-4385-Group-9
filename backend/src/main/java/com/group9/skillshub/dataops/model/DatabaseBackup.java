@@ -26,13 +26,17 @@ public class DatabaseBackup {
     @Column(nullable = false)
     private Instant createdAt;
 
+    @Column(name = "archive_data")
+    private byte[] archiveData;
+
     protected DatabaseBackup() {
     }
 
-    public DatabaseBackup(String fileName, String checksum, Instant createdAt) {
+    public DatabaseBackup(String fileName, String checksum, Instant createdAt, byte[] archiveData) {
         this.fileName = fileName;
         this.checksum = checksum;
         this.createdAt = createdAt;
+        this.archiveData = archiveData;
     }
 
     public long getBackupId() {
@@ -49,5 +53,9 @@ public class DatabaseBackup {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public byte[] getArchiveData() {
+        return archiveData;
     }
 }

@@ -117,10 +117,15 @@ The DataOps service accepts UTF-8 CSV bytes with exactly these headers:
 `KNOWLEDGE`, `EXPERIENCE`, `TECHNOLOGY`, or `OTHER`. Imported catalog skills start
 in `REQUESTED` status. Inventory reports are generated as UTF-8 CSV.
 
-Database backup and restore use the PostgreSQL `pg_dump` and `pg_restore` executables.
+Database backup and restore use PostgreSQL 17 `pg_dump` and `pg_restore` executables.
 Configure their paths with `PG_DUMP_EXECUTABLE` and `PG_RESTORE_EXECUTABLE`; configure
-the private archive directory with `DATAOPS_BACKUP_DIRECTORY` (default `./backups`).
-Backups are tracked in the database and verified using SHA-256 before restore.
+the private temporary working directory with `DATAOPS_BACKUP_DIRECTORY` (default
+`./backups`). Backup archives and their SHA-256 checksums are stored in the
+`database_backup` table, so they persist with Neon rather than depending on Render's
+ephemeral filesystem. The archive table is excluded from dumps so restoring application
+data does not remove existing backups or recursively include prior archives. Run the
+schema setup script in [`neon/001_backup_archive_storage.sql`](../neon/001_backup_archive_storage.sql)
+before deploying this version.
 
 Data operations are exposed at `/api/dataops` and require `ROLE_ADMIN`:
 

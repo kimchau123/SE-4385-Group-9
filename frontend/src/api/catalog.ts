@@ -6,7 +6,7 @@
 //   PUT  /api/skills/{id}                     updateSkill
 //   PUT  /api/skills/{id}/approve | /deny     approveSkill / denySkill
 //   GET  /api/inventory/skills/{skillId}      people rated on a skill (SkillsInventoryController.searchBySkill)
-// The design does not give paths for proficiency levels, so they are collected in PATHS to change in one place.
+// Proficiency-level endpoints are exposed by the skills catalog controller.
 //
 // While the backend catalog endpoints are not available, the app runs on demo data (catalogMock.ts).
 // Set VITE_USE_MOCK_API=false (see .env.example) to call the real backend through the Vite /api proxy.
@@ -25,7 +25,7 @@ export const isMockApi = import.meta.env.VITE_USE_MOCK_API !== 'false'
 
 const PATHS = {
   skills: '/api/skills',
-  levels: '/api/proficiency-levels',
+  levels: '/api/skills/proficiency-levels',
   skillResources: (skillId: number) => `/api/inventory/skills/${skillId}`,
 }
 

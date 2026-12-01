@@ -30,6 +30,7 @@ public class PostgresDatabaseBackupRunner implements DatabaseBackupRunner {
         DatabaseConnection connection = DatabaseConnection.fromJdbcUrl(jdbcUrl);
         runCommand(
                 List.of(pgDumpExecutable, "--format=custom", "--no-owner", "--no-acl",
+                        "--exclude-table=public.database_backup",
                         "--file", outputFile.toString(), "--host", connection.host(),
                         "--port", Integer.toString(connection.port()), "--username", username,
                         "--dbname", connection.database()),

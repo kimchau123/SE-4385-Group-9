@@ -38,11 +38,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -304,9 +306,10 @@ class DataOpsServiceImplTest {
 
     @Test
     void createsAndRestoresChecksumVerifiedBackup() throws Exception {
+        byte[] expectedArchive = "postgres archive".getBytes(StandardCharsets.UTF_8);
         doAnswer(invocation -> {
             Path output = invocation.getArgument(3);
-            Files.writeString(output, "postgres archive");
+            Files.write(output, expectedArchive);
             return null;
         }).when(backupRunner).createBackup(any(), any(), any(), any());
         when(backupRepository.save(any(DatabaseBackup.class)))
@@ -317,15 +320,26 @@ class DataOpsServiceImplTest {
         ArgumentCaptor<DatabaseBackup> captor = ArgumentCaptor.forClass(DatabaseBackup.class);
         verify(backupRepository).save(captor.capture());
         DatabaseBackup saved = captor.getValue();
-        Path archive = tempDirectory.resolve(saved.getFileName());
-        assertTrue(Files.isRegularFile(archive));
+        assertArrayEquals(expectedArchive, saved.getArchiveData());
+        try (var files = Files.list(tempDirectory)) {
+            assertEquals(0, files.count());
+        }
         when(backupRepository.findById(1L)).thenReturn(Optional.of(saved));
+        doAnswer(invocation -> {
+            Path restoreFile = invocation.getArgument(3);
+            assertArrayEquals(expectedArchive, Files.readAllBytes(restoreFile));
+            return null;
+        }).when(backupRunner).restoreBackup(any(), any(), any(), any());
 
         service.restoreBackup(1);
 
-        verify(backupRunner).validateBackup(archive);
+        verify(backupRunner).validateBackup(any());
         verify(backupRunner).restoreBackup(
-                "jdbc:postgresql://localhost:5432/skillshub", "test-user", "test-password", archive);
+                eq("jdbc:postgresql://localhost:5432/skillshub"),
+                eq("test-user"), eq("test-password"), any());
+        try (var files = Files.list(tempDirectory)) {
+            assertEquals(0, files.count());
+        }
     }
 
     @Test
@@ -346,10 +360,9 @@ class DataOpsServiceImplTest {
 
     @Test
     void refusesToRestoreMissingOrModifiedBackupArchive() throws Exception {
-        Path archive = tempDirectory.resolve("00000000-0000-0000-0000-000000000001.dump");
-        Files.writeString(archive, "modified archive");
         DatabaseBackup backup = new DatabaseBackup(
-                archive.getFileName().toString(), "incorrect-checksum", Instant.now());
+                "00000000-0000-0000-0000-000000000001.dump", "incorrect-checksum", Instant.now(),
+                "modified archive".getBytes(StandardCharsets.UTF_8));
         when(backupRepository.findById(1L)).thenReturn(Optional.of(backup));
 
         assertThrows(IllegalStateException.class, () -> service.restoreBackup(1));

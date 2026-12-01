@@ -9,6 +9,20 @@ RUN mvn -B package -DskipTests
 FROM eclipse-temurin:17-jre-jammy
 
 WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
+    && install -d /usr/share/keyrings \
+    && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+        | gpg --dearmor -o /usr/share/keyrings/postgresql.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt jammy-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-17 \
+    && rm -rf /var/lib/apt/lists/* \
+    && /usr/lib/postgresql/17/bin/pg_dump --version \
+    && /usr/lib/postgresql/17/bin/pg_restore --version
+ENV PG_DUMP_EXECUTABLE=/usr/lib/postgresql/17/bin/pg_dump
+ENV PG_RESTORE_EXECUTABLE=/usr/lib/postgresql/17/bin/pg_restore
 COPY --from=build /workspace/target/skillshub-backend-0.0.1-SNAPSHOT.jar app.jar
 EXPOSE 8080
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70.0", "-jar", "/app/app.jar"]

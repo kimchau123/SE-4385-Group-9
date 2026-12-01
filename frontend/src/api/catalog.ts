@@ -11,6 +11,7 @@
 // While the backend catalog endpoints are not available, the app runs on demo data (catalogMock.ts).
 // Set VITE_USE_MOCK_API=false (see .env.example) to call the real backend through the Vite /api proxy.
 import { mockCatalogApi } from './catalogMock'
+import { apiFetch } from './client'
 import {
   ApiError,
   type CatalogApi,
@@ -31,7 +32,7 @@ const PATHS = {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(path, {
+    response = await apiFetch(path, {
       ...init,
       headers: { Accept: 'application/json', ...(init?.body ? { 'Content-Type': 'application/json' } : {}) },
     })

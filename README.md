@@ -32,6 +32,21 @@ The frontend currently uses illustrative sample data. A Spring Boot API is avail
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the Render + Neon + Cloudflare Pages setup.
 
+## Sample login accounts
+
+The seed data includes sample accounts for each role. Use the person ID as the
+username:
+
+| Role | Person ID | Sample name |
+|---|---:|---|
+| Business Operations (admin) | 987 | Nicole McLean |
+| Workforce Planner | 988 | Crosby Reeves |
+| Organizational Leader | 110 | Mylo Hobbs |
+| Resource Manager | 8 | Brantley Whitney |
+| Employee | 1 | Kamryn Villa |
+
+All accounts share the password configured as `demo123`;
+
 ## Run the backend
 
 Prerequisites: Java 17+, Maven, and PostgreSQL. Create a PostgreSQL database named `skillshub`, then run:

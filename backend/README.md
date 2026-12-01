@@ -117,7 +117,8 @@ The DataOps service accepts UTF-8 CSV bytes with exactly these headers:
 `KNOWLEDGE`, `EXPERIENCE`, `TECHNOLOGY`, or `OTHER`. Imported catalog skills start
 in `REQUESTED` status. Inventory reports are generated as UTF-8 CSV.
 
-Database backup and restore use PostgreSQL 17 `pg_dump` and `pg_restore` executables.
+Database backup and restore use PostgreSQL 18 `pg_dump` and `pg_restore` executables
+to match the production Neon server major version.
 Configure their paths with `PG_DUMP_EXECUTABLE` and `PG_RESTORE_EXECUTABLE`; configure
 the private temporary working directory with `DATAOPS_BACKUP_DIRECTORY` (default
 `./backups`). Backup archives and their SHA-256 checksums are stored in the

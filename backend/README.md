@@ -29,7 +29,9 @@ Spring Boot REST API for Skills Hub project and staffing-demand management. The 
    & "C:\Program Files\PostgreSQL\19\bin\psql.exe" -h localhost -p 5432 -U postgres -d skillshub -v ON_ERROR_STOP=1 -f "C:\path\to\SE-4385-Group-9\backend\skillshub_seed.sql"
    ```
 
-   Replace the example repository path if needed. If PostgreSQL was installed in a different folder or version, adjust the `psql.exe` path. The seed script **truncates existing application data** in `skillshub` before inserting the sample dataset. Do not run it if you need to keep existing application data. Restart the backend after seeding. Demo accounts use the person ID as the username and `demo123` as the password by default; see [Authentication](#authentication).
+   Replace the example repository path if needed. If PostgreSQL was installed in a different folder or version, adjust the `psql.exe` path. The seed script **truncates existing application data** in `skillshub` before inserting the sample dataset. Do not run it if you need to keep existing application data.
+
+   Restart the backend after seeding. Demo accounts use the person ID as the username and the password configured through `AUTH_DEMO_PASSWORD`; see [Authentication](#authentication).
 
 ## Configuration
 
@@ -76,7 +78,7 @@ Project endpoints are rooted at `/api/projects`.
 
 ## Authentication
 
-Every `/api/**` request needs HTTP Basic credentials: the **person id** as the username and the shared demo password (`demo123` by default, set with `AUTH_DEMO_PASSWORD`). `GET /api/auth/me` returns the logged-in user (`personId`, `personName`, `role`, `isAdmin`).
+Every `/api/**` request needs HTTP Basic credentials: the **person id** as the username and the shared password configured with `AUTH_DEMO_PASSWORD`. For local development only, the application has a fallback if this variable is unset; always configure a private value for deployments. Never publish or reuse the local fallback on a public service. `GET /api/auth/me` returns the logged-in user (`personId`, `personName`, `role`, `isAdmin`).
 
 Roles are informational. Anyone logged in can read everything. Admin-only actions (`isAdmin = 1`) return 403 for other users: creating or changing projects and project skills, approving or canceling person skills and project assignments, approving or denying catalog skills, and `/api/dataops/**`.
 
@@ -91,7 +93,7 @@ Demo accounts (after loading the seed):
 | 1 | Kamryn Villa | Employee |
 
 ```bash
-curl -u 987:demo123 http://localhost:8080/api/auth/me
+curl -u "987:${AUTH_DEMO_PASSWORD}" http://localhost:8080/api/auth/me
 ```
 
 ## Load sample data

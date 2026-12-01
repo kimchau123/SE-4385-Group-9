@@ -74,7 +74,8 @@ class DataOpsRepositoriesTest {
         ImportRecord importRecord = importRecordRepository.save(
                 new ImportRecord(1, "IMPORTED", "Imported one skill", Instant.now()));
         DatabaseBackup backup = backupRepository.save(
-                new DatabaseBackup("00000000-0000-0000-0000-000000000001.dump", "checksum", Instant.now()));
+                new DatabaseBackup("00000000-0000-0000-0000-000000000001.dump", "checksum",
+                        Instant.now(), new byte[]{1, 2, 3}));
 
         assertTrue(skillRepository.existsBySkillNameIgnoreCase("JAVA"));
         assertEquals(1, personRepository.findByMemberOfOrganizationId(
@@ -84,7 +85,8 @@ class DataOpsRepositoriesTest {
                 skill.getSkillId(), level.getSkillProficiencyLevelId()).size());
         assertEquals(importRecord.getImportId(), importRecordRepository.findById(
                 importRecord.getImportId()).orElseThrow().getImportId());
-        assertEquals(backup.getFileName(), backupRepository.findById(
-                backup.getBackupId()).orElseThrow().getFileName());
+        DatabaseBackup storedBackup = backupRepository.findById(backup.getBackupId()).orElseThrow();
+        assertEquals(backup.getFileName(), storedBackup.getFileName());
+        assertTrue(java.util.Arrays.equals(new byte[]{1, 2, 3}, storedBackup.getArchiveData()));
     }
 }

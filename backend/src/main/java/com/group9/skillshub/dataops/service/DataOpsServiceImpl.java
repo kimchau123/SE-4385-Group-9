@@ -37,13 +37,9 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
-import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -193,32 +189,25 @@ public class DataOpsServiceImpl implements DataOpsService {
     public BackupResult createBackup() {
         String backupName = UUID.randomUUID().toString();
         Path temporaryFile = backupDirectory.resolve(backupName + ".partial");
-        Path archiveFile = backupDirectory.resolve(backupName + ".dump");
-        boolean backupRecordSaved = false;
         try {
             createPrivateBackupDirectory();
             backupRunner.createBackup(dataSourceProperties.getUrl(),
                     dataSourceProperties.getUsername(), dataSourceProperties.getPassword(), temporaryFile);
-            if (!Files.isRegularFile(temporaryFile, LinkOption.NOFOLLOW_LINKS)
-                    || Files.size(temporaryFile) == 0) {
+            if (!Files.isRegularFile(temporaryFile) || Files.size(temporaryFile) == 0) {
                 throw new IllegalStateException("PostgreSQL backup command produced no archive");
             }
             setOwnerOnlyPermissions(temporaryFile, EnumSet.of(
                     PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
-            String checksum = checksum(temporaryFile);
-            moveIntoPlace(temporaryFile, archiveFile);
+            byte[] archiveData = Files.readAllBytes(temporaryFile);
+            String checksum = checksum(archiveData);
             Instant createdAt = Instant.now();
             DatabaseBackup saved = backupRepository.save(
-                    new DatabaseBackup(archiveFile.getFileName().toString(), checksum, createdAt));
-            backupRecordSaved = true;
+                    new DatabaseBackup(backupName + ".dump", checksum, createdAt, archiveData));
             return new BackupResult(saved.getBackupId(), saved.getCreatedAt());
         } catch (IOException exception) {
-            throw new IllegalStateException("Database backup file could not be created", exception);
+            throw new IllegalStateException("Database backup archive could not be stored", exception);
         } finally {
             deleteIfExists(temporaryFile);
-            if (!backupRecordSaved) {
-                deleteIfExists(archiveFile);
-            }
         }
     }
 
@@ -226,24 +215,32 @@ public class DataOpsServiceImpl implements DataOpsService {
     public void restoreBackup(long backupId) {
         DatabaseBackup backup = backupRepository.findById(backupId)
                 .orElseThrow(() -> new ResourceNotFoundException("Backup " + backupId + " was not found"));
-        Path backupFile = backupDirectory.resolve(backup.getFileName()).normalize();
-        if (!backupFile.getParent().equals(backupDirectory)
-                || !backup.getFileName().matches("[0-9a-fA-F-]{36}\\.dump")
-                || !Files.isRegularFile(backupFile, LinkOption.NOFOLLOW_LINKS)) {
+        byte[] archiveData = backup.getArchiveData();
+        if (archiveData == null || archiveData.length == 0) {
             throw new ResourceNotFoundException("Backup archive " + backupId + " was not found");
         }
-        try {
-            if (!MessageDigest.isEqual(
-                    backup.getChecksum().getBytes(StandardCharsets.US_ASCII),
-                    checksum(backupFile).getBytes(StandardCharsets.US_ASCII))) {
-                throw new IllegalStateException("Backup archive checksum does not match");
-            }
-        } catch (IOException exception) {
-            throw new IllegalStateException("Backup archive could not be verified", exception);
+        if (!MessageDigest.isEqual(
+                backup.getChecksum().getBytes(StandardCharsets.US_ASCII),
+                checksum(archiveData).getBytes(StandardCharsets.US_ASCII))) {
+            throw new IllegalStateException("Backup archive checksum does not match");
         }
-        backupRunner.validateBackup(backupFile);
-        backupRunner.restoreBackup(dataSourceProperties.getUrl(),
-                dataSourceProperties.getUsername(), dataSourceProperties.getPassword(), backupFile);
+        Path temporaryFile = null;
+        try {
+            createPrivateBackupDirectory();
+            temporaryFile = Files.createTempFile(backupDirectory, "skillshub-restore-", ".dump");
+            setOwnerOnlyPermissions(temporaryFile, EnumSet.of(
+                    PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+            Files.write(temporaryFile, archiveData);
+            backupRunner.validateBackup(temporaryFile);
+            backupRunner.restoreBackup(dataSourceProperties.getUrl(),
+                    dataSourceProperties.getUsername(), dataSourceProperties.getPassword(), temporaryFile);
+        } catch (IOException exception) {
+            throw new IllegalStateException("Backup archive could not be prepared for restore", exception);
+        } finally {
+            if (temporaryFile != null) {
+                deleteIfExists(temporaryFile);
+            }
+        }
     }
 
     private ParsedImport parseImport(byte[] fileBytes) {
@@ -478,25 +475,14 @@ public class DataOpsServiceImpl implements DataOpsService {
         return value;
     }
 
-    private String checksum(Path file) throws IOException {
+    private String checksum(byte[] archiveData) {
         MessageDigest digest;
         try {
             digest = MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 is not available", exception);
         }
-        try (DigestInputStream input = new DigestInputStream(Files.newInputStream(file), digest)) {
-            input.transferTo(ByteArrayOutputStream.nullOutputStream());
-        }
-        return HexFormat.of().formatHex(digest.digest());
-    }
-
-    private void moveIntoPlace(Path source, Path target) throws IOException {
-        try {
-            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException exception) {
-            Files.move(source, target);
-        }
+        return HexFormat.of().formatHex(digest.digest(archiveData));
     }
 
     private void createPrivateBackupDirectory() throws IOException {

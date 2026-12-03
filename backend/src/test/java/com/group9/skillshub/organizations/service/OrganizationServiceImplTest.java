@@ -2,9 +2,12 @@ package com.group9.skillshub.organizations.service;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -14,6 +17,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -28,6 +34,13 @@ import com.group9.skillshub.organizations.repository.PersonRepository;
 import com.group9.skillshub.inventory.repository.PersonSkillRepository;
 import com.group9.skillshub.skills.repository.SkillRepository;
 import com.group9.skillshub.skills.repository.SkillProficiencyLevelRepository;
+import com.group9.skillshub.inventory.model.PersonSkill;
+import com.group9.skillshub.organizations.dto.OrganizationPersonSkillDTO;
+import com.group9.skillshub.organizations.dto.OrganizationSkillCapacityDTO;
+import com.group9.skillshub.organizations.dto.OrganizationSkillDistributionDTO;
+import com.group9.skillshub.projects.model.ApprovalStatus;
+import com.group9.skillshub.skills.model.Skill;
+import com.group9.skillshub.skills.model.SkillProficiencyLevel;
 
 @ExtendWith(MockitoExtension.class)
 class OrganizationServiceImplTest {
@@ -238,6 +251,207 @@ class OrganizationServiceImplTest {
         verify(personRepository, never()).findByMemberOfOrganizationIdIn(org.mockito.ArgumentMatchers.anyCollection());
     }
 
+    @Test
+    void getPersonSkillDetailsReturnsOnlyApprovedSkillsWithNames() {
+        when(personRepository.existsById(1)).thenReturn(true);
+        when(personSkillRepository.findByPersonId(1)).thenReturn(List.of(
+                personSkill(1, 10, 4, ApprovalStatus.APPROVED),
+                personSkill(1, 11, 2, ApprovalStatus.REQUESTED)));
+        when(skillRepository.findById(10)).thenReturn(Optional.of(skill(10, "Java")));
+        when(skillProficiencyLevelRepository.findById(4)).thenReturn(Optional.of(level(4, "Advanced")));
+
+        List<OrganizationPersonSkillDTO> skills = service.getPersonSkillDetails(1);
+
+        assertEquals(1, skills.size());
+        assertEquals("Java", skills.get(0).skillName());
+        assertEquals("Advanced", skills.get(0).skillProficiencyLevelName());
+        assertEquals("APPROVED", skills.get(0).status());
+    }
+
+    @Test
+    void getPersonSkillDetailsReturnsNotFoundForUnknownPerson() {
+        when(personRepository.existsById(404)).thenReturn(false);
+
+        assertThrows(ResourceNotFoundException.class, () -> service.getPersonSkillDetails(404));
+        verify(personSkillRepository, never()).findByPersonId(404);
+    }
+
+    @Test
+    void getPersonSkillDetailsReturnsNotFoundWhenSkillIsMissing() {
+        when(personRepository.existsById(1)).thenReturn(true);
+        when(personSkillRepository.findByPersonId(1)).thenReturn(List.of(
+                personSkill(1, 99, 4, ApprovalStatus.APPROVED)));
+        when(skillRepository.findById(99)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> service.getPersonSkillDetails(1));
+    }
+
+    @Test
+    void getSkillSummaryCountsEmployeesPerSkillSortedByCount() {
+        stubMembers(7, person(1, "Ann", 7), person(2, "Bob", 7), person(3, "Cal", 7));
+        when(personSkillRepository.findByPersonIdInAndStatus(anyCollection(), eq(ApprovalStatus.APPROVED)))
+                .thenReturn(List.of(
+                        personSkill(1, 10, 3, ApprovalStatus.APPROVED),
+                        personSkill(2, 10, 3, ApprovalStatus.APPROVED),
+                        personSkill(3, 10, 2, ApprovalStatus.APPROVED),
+                        personSkill(1, 11, 4, ApprovalStatus.APPROVED)));
+        when(skillRepository.findAllById(any())).thenReturn(List.of(skill(11, "SQL"), skill(10, "Java")));
+
+        List<OrganizationSkillDistributionDTO> summary = service.getSkillSummary(7);
+
+        assertEquals(List.of("Java", "SQL"), summary.stream().map(OrganizationSkillDistributionDTO::skillName).toList());
+        assertEquals(3, summary.get(0).employeeCount());
+        assertEquals(1, summary.get(1).employeeCount());
+    }
+
+    @Test
+    void getSkillSummaryReturnsEmptyListForOrganizationWithoutMembers() {
+        stubMembers(7);
+
+        assertTrue(service.getSkillSummary(7).isEmpty());
+        verify(personSkillRepository, never()).findByPersonIdInAndStatus(anyCollection(), any());
+    }
+
+    @Test
+    void getSkillDistributionFiltersBySkillAndLevel() {
+        stubMembers(7, person(1, "Ann", 7), person(2, "Bob", 7));
+        when(personSkillRepository.findByPersonIdInAndStatus(anyCollection(), eq(ApprovalStatus.APPROVED)))
+                .thenReturn(List.of(
+                        personSkill(1, 10, 4, ApprovalStatus.APPROVED),
+                        personSkill(2, 10, 2, ApprovalStatus.APPROVED),
+                        personSkill(2, 11, 4, ApprovalStatus.APPROVED)));
+        when(skillRepository.findAllById(any())).thenReturn(List.of(skill(10, "Java")));
+
+        List<OrganizationSkillDistributionDTO> distribution = service.getSkillDistribution(7, 10, 4);
+
+        assertEquals(1, distribution.size());
+        assertEquals("Java", distribution.get(0).skillName());
+        assertEquals(1, distribution.get(0).employeeCount());
+    }
+
+    @Test
+    void getSkillDistributionWithoutFiltersReturnsTopFiveSkills() {
+        stubMembers(7, person(1, "Ann", 7));
+        when(personSkillRepository.findByPersonIdInAndStatus(anyCollection(), eq(ApprovalStatus.APPROVED)))
+                .thenReturn(List.of(
+                        personSkill(1, 1, 1, ApprovalStatus.APPROVED),
+                        personSkill(1, 2, 1, ApprovalStatus.APPROVED),
+                        personSkill(1, 3, 1, ApprovalStatus.APPROVED),
+                        personSkill(1, 4, 1, ApprovalStatus.APPROVED),
+                        personSkill(1, 5, 1, ApprovalStatus.APPROVED),
+                        personSkill(1, 6, 1, ApprovalStatus.APPROVED)));
+        when(skillRepository.findAllById(any())).thenReturn(List.of(
+                skill(6, "F"), skill(5, "E"), skill(4, "D"), skill(3, "C"), skill(2, "B"), skill(1, "A")));
+
+        List<OrganizationSkillDistributionDTO> distribution = service.getSkillDistribution(7, null, null);
+
+        assertEquals(List.of("A", "B", "C", "D", "E"),
+                distribution.stream().map(OrganizationSkillDistributionDTO::skillName).toList());
+    }
+
+    @Test
+    void getSkillDistributionReturnsEmptyListForOrganizationWithoutMembers() {
+        stubMembers(7);
+
+        assertTrue(service.getSkillDistribution(7, 10, null).isEmpty());
+    }
+
+    @Test
+    void filterOrganizationMembersReturnsAllMembersWhenNoFiltersAreSet() {
+        stubMembers(7, person(1, "Ann", 7), person(2, "Bob", 7));
+
+        assertEquals(List.of("Ann", "Bob"), names(service.filterOrganizationMembers(7, null, null)));
+        verify(personSkillRepository, never()).findByPersonIdInAndStatus(anyCollection(), any());
+    }
+
+    @Test
+    void filterOrganizationMembersReturnsOnlyMatchingEmployees() {
+        stubMembers(7, person(1, "Ann", 7), person(2, "Bob", 7));
+        when(personSkillRepository.findByPersonIdInAndStatus(anyCollection(), eq(ApprovalStatus.APPROVED)))
+                .thenReturn(List.of(
+                        personSkill(1, 10, 4, ApprovalStatus.APPROVED),
+                        personSkill(2, 10, 2, ApprovalStatus.APPROVED)));
+
+        assertEquals(List.of("Ann"), names(service.filterOrganizationMembers(7, 10, 4)));
+        assertEquals(List.of("Ann", "Bob"), names(service.filterOrganizationMembers(7, 10, null)));
+        assertEquals(List.of("Bob"), names(service.filterOrganizationMembers(7, null, 2)));
+    }
+
+    @Test
+    void filterOrganizationMembersReturnsEmptyListForOrganizationWithoutMembers() {
+        stubMembers(7);
+
+        assertTrue(service.filterOrganizationMembers(7, 10, null).isEmpty());
+    }
+
+    @Test
+    void getPersonByIdReturnsPerson() {
+        when(personRepository.findById(1)).thenReturn(Optional.of(person(1, "Ann", 7)));
+
+        assertEquals("Ann", service.getPersonById(1).getPersonName());
+    }
+
+    @Test
+    void getPersonByIdReturnsNotFoundForUnknownPerson() {
+        when(personRepository.findById(404)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> service.getPersonById(404));
+    }
+
+    @Test
+    void getProficiencyLevelsReturnsAllLevels() {
+        when(skillProficiencyLevelRepository.findAll()).thenReturn(List.of(level(1, "Beginner"), level(5, "Expert")));
+
+        assertEquals(2, service.getProficiencyLevels().size());
+    }
+
+    @Test
+    void getSkillCapacityCountsCoverageAndProficiencyDistribution() {
+        stubMembers(7, person(1, "Ann", 7), person(2, "Bob", 7), person(3, "Cal", 7));
+        when(skillProficiencyLevelRepository.findAll()).thenReturn(List.of(
+                level(1, "Beginner"), level(4, "Advanced"), level(5, "Expert")));
+        when(personSkillRepository.findByPersonIdInAndStatus(anyCollection(), eq(ApprovalStatus.APPROVED)))
+                .thenReturn(List.of(
+                        personSkill(1, 10, 4, ApprovalStatus.APPROVED),
+                        personSkill(1, 11, 5, ApprovalStatus.APPROVED),
+                        personSkill(2, 10, 1, ApprovalStatus.APPROVED)));
+
+        OrganizationSkillCapacityDTO capacity = service.getSkillCapacity(7);
+
+        assertEquals(3, capacity.totalEmployees());
+        assertEquals(2, capacity.employeesWithSkills());
+        assertEquals(1, capacity.employeesWithoutSkills());
+        assertEquals(2, capacity.distinctSkills());
+        assertEquals(66.67, capacity.skillCoveragePercentage(), 0.01);
+        assertEquals(Map.of("Beginner", 1L, "Advanced", 1L, "Expert", 1L), capacity.proficiencyDistribution());
+    }
+
+    @Test
+    void getSkillCapacityCountsUnknownProficiencyLevelSeparately() {
+        stubMembers(7, person(1, "Ann", 7));
+        when(skillProficiencyLevelRepository.findAll()).thenReturn(List.of(level(1, "Beginner")));
+        when(personSkillRepository.findByPersonIdInAndStatus(anyCollection(), eq(ApprovalStatus.APPROVED)))
+                .thenReturn(List.of(personSkill(1, 10, 9, ApprovalStatus.APPROVED)));
+
+        OrganizationSkillCapacityDTO capacity = service.getSkillCapacity(7);
+
+        assertEquals(1L, capacity.proficiencyDistribution().get("Unknown"));
+        assertEquals(0L, capacity.proficiencyDistribution().get("Beginner"));
+    }
+
+    @Test
+    void getOverallSkillCapacityHandlesNoEmployees() {
+        when(personRepository.findAll()).thenReturn(List.of());
+        when(skillProficiencyLevelRepository.findAll()).thenReturn(List.of(level(1, "Beginner")));
+
+        OrganizationSkillCapacityDTO capacity = service.getOverallSkillCapacity();
+
+        assertEquals(0, capacity.totalEmployees());
+        assertEquals(0.0, capacity.skillCoveragePercentage());
+        assertFalse(capacity.proficiencyDistribution().isEmpty());
+        verify(personSkillRepository, never()).findByPersonIdInAndStatus(anyCollection(), any());
+    }
+
     /**
      * Exec(1) <- Engineering(2) <- Data(3),
      * and Exec(1) <- Sales(4).
@@ -283,5 +497,32 @@ class OrganizationServiceImplTest {
         Person person = person(id, name, organizationId); 
         person.setManagerPersonId(managerId); 
         return person; 
+    }
+    private void stubMembers(int orgId, Person... people) {
+        when(organizationRepository.existsById(orgId)).thenReturn(true);
+        when(personRepository.findByMemberOfOrganizationId(orgId)).thenReturn(List.of(people));
+    }
+
+    private PersonSkill personSkill(int personId, int skillId, int levelId, ApprovalStatus status) {
+        PersonSkill personSkill = new PersonSkill();
+        personSkill.setPersonId(personId);
+        personSkill.setSkillId(skillId);
+        personSkill.setSkillProficiencyLevelId(levelId);
+        personSkill.setStatus(status);
+        return personSkill;
+    }
+
+    private Skill skill(int id, String name) {
+        Skill skill = new Skill();
+        skill.setSkillId(id);
+        skill.setSkillName(name);
+        return skill;
+    }
+
+    private SkillProficiencyLevel level(int id, String name) {
+        SkillProficiencyLevel level = new SkillProficiencyLevel();
+        level.setSkillProficiencyLevelId(id);
+        level.setSkillProficiencyLevelName(name);
+        return level;
     }
 }

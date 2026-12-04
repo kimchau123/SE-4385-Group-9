@@ -45,6 +45,16 @@ Run `mvn spring-boot:run` from the `backend` directory after configuring the dat
 mvn test
 ```
 
+The coverage report is written to `target/site/jacoco/index.html` after `mvn test`.
+
+Load test (requires [k6](https://k6.io)), with the backend running:
+
+```powershell
+k6 run loadtest/loadtest.js
+```
+
+Set `BASE_URL`, `USER_ID`, or `PASSWORD` to target another server, e.g. `k6 run -e BASE_URL=https://<render-service>.onrender.com loadtest/loadtest.js`.
+
 ## Skills catalog endpoints
 
 - `GET /api/skills` — list skills. Optional filters, in any combination: `query` (full or partial name, case-insensitive), `type` (`KNOWLEDGE`, `EXPERIENCE`, `TECHNOLOGY`, `OTHER`), `status` (`REQUESTED`, `APPROVED`, `CANCELED`). An unknown `type` or `status` returns 400.
